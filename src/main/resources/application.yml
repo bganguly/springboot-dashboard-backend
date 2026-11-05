@@ -1,4 +1,10 @@
 spring:
+  datasource:
+    hikari:
+      initialization-fail-timeout: -1
+      max-lifetime: 60000
+      keepalive-time: 30000
+      connection-timeout: 30000
   jpa:
     hibernate:
       ddl-auto: validate
