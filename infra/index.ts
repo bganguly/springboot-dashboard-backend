@@ -246,6 +246,16 @@ if (backendRuntime !== "gke") {
   _backendUrl = backendService.uri;
 }
 
+// ── GKE global static IP (gke mode only) ─────────────────────────────────────
+let _feStaticIp: pulumi.Output<string> = pulumi.output("n/a");
+if (backendRuntime === "gke") {
+  const feStaticIp = new gcp.compute.GlobalAddress("fe-static-ip", {
+    name: "dash-fe-ip",
+    project,
+  }, { dependsOn: apis });
+  _feStaticIp = feStaticIp.address;
+}
+
 // ── GKE node-pool scheduler (gke mode only, weekdays 8am–5pm Pacific) ────────
 if (backendRuntime === "gke") {
   const _gkeZone    = `${region}-a`;
@@ -354,6 +364,7 @@ if (!useNeon) {
 export const dbVmInternalIp   = useNeon ? pulumi.output("n/a — using Neon") : dbVmIp;
 export const artifactRegistry = pulumi.interpolate`${region}-docker.pkg.dev/${project}/${registry.repositoryId}`;
 export const backendUrl       = _backendUrl;
+export const feStaticIp       = _feStaticIp;
 export const databaseUrl      = useNeon
   ? pulumi.output("(Neon URL written to Secret Manager by deploy.sh)")
   : pulumi.secret(
