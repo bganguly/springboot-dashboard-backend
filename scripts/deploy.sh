@@ -4,6 +4,23 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# ── Runtime targets ───────────────────────────────────────────────────────────
+# This backend supports two independent GCP runtime targets:
+#
+#   BACKEND_RUNTIME=gke  — Spring Boot in GKE (dash-full-cluster, namespace dash-full)
+#                          Fronted by the React frontend via GKE Ingress + ManagedCert
+#                          Domain: react-dashboard.cascadestaffinggroup.com
+#
+#   BACKEND_RUNTIME=cr   — Spring Boot in Cloud Run (dash-full-backend, us-central1)
+#                          Fronted by the Next.js frontend (dash-nextjs-full-frontend)
+#                          Domain: dash-nextjs-full-frontend-*.run.app
+#
+# Both targets share the same Neon Postgres DB (USE_NEON=true in .env.gcp.full).
+# USE_NEON=true auto-sets BACKEND_RUNTIME=cr via prompts.sh; set it explicitly to
+# override.  infra-down.sh reads BACKEND_RUNTIME from .env.gcp.* to avoid tearing
+# down the GKE cluster when Cloud Run is the active runtime.
+# ─────────────────────────────────────────────────────────────────────────────
+
 # ── Globals ───────────────────────────────────────────────────────────────────
 _STEP="startup"
 _on_exit() { local c=$?; [[ $c -ne 0 ]] && printf '\n[deploy.sh] ABORTED (exit %d) at step: %s\n' "$c" "$_STEP" >&2; }
@@ -65,8 +82,6 @@ _deploy_remote() {
   [[ "$USE_NEON" == "true" && "${_DB_ORDERS:-0}" -gt 0 ]] && _save_snapshot_to_gcs
   _sync_daily_order_count
   _seed_typesense
-
-  _scale_down_gke_if_switching
 
   if [[ "$BACKEND_RUNTIME" == "gke" ]]; then
     _deploy_gke

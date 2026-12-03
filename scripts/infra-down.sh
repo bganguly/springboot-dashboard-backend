@@ -83,10 +83,14 @@ _teardown_remote() {
 
   if gcloud container clusters describe "$_GKE_CLUSTER" \
       --zone "$_GKE_ZONE" --project "$GCP_PROJECT" >/dev/null 2>&1; then
-    printf '[infra-down] Deleting GKE cluster %s (zero ongoing cost)...\n' "$_GKE_CLUSTER"
-    gcloud container clusters delete "$_GKE_CLUSTER" \
-      --zone "$_GKE_ZONE" --project "$GCP_PROJECT" --quiet
-    printf '[infra-down] GKE cluster deleted.\n'
+    if [[ "${BACKEND_RUNTIME:-gke}" == "gke" ]]; then
+      printf '[infra-down] Deleting GKE cluster %s (zero ongoing cost)...\n' "$_GKE_CLUSTER"
+      gcloud container clusters delete "$_GKE_CLUSTER" \
+        --zone "$_GKE_ZONE" --project "$GCP_PROJECT" --quiet
+      printf '[infra-down] GKE cluster deleted.\n'
+    else
+      printf '[infra-down] BACKEND_RUNTIME=%s — leaving GKE cluster %s intact (Cloud Run is the active runtime).\n' "$BACKEND_RUNTIME" "$_GKE_CLUSTER"
+    fi
   fi
 
   printf '[infra-down] Destroying Cloud Run, Postgres VM, VPC, Secret Manager, Artifact Registry...\n'

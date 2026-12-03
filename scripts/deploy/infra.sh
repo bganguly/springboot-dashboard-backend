@@ -370,18 +370,6 @@ _deploy_pulumi() {
 
 # ── GKE management ────────────────────────────────────────────────────────────
 
-_scale_down_gke_if_switching() {
-  [[ "$BACKEND_RUNTIME" == "gke" ]] && return 0
-  local cluster="${DEPLOY_MODE_PREFIX}-cluster" zone="${GCP_REGION}-a"
-  gcloud container clusters describe "$cluster" \
-    --zone "$zone" --project "$GCP_PROJECT" >/dev/null 2>&1 || return 0
-  printf '  Switched to Cloud Run — scaling GKE cluster %s to 0 nodes...\n' "$cluster"
-  gcloud container clusters resize "$cluster" \
-    --node-pool default-pool --num-nodes 0 \
-    --zone "$zone" --project "$GCP_PROJECT" --quiet
-  printf '  GKE preserved at 0 nodes (no node charges until next GKE deploy).\n'
-}
-
 _deploy_gke() {
   local cluster="${DEPLOY_MODE_PREFIX}-cluster" zone="${GCP_REGION}-a"
   local machine_type
