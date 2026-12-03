@@ -4,6 +4,13 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# BACKEND_RUNTIME=gke  — Spring Boot in GKE (dash-full-cluster, namespace dash-full)
+#                         Fronted by React frontend via GKE Ingress + ManagedCert
+#                         Domain: react-dashboard.cascadestaffinggroup.com
+# BACKEND_RUNTIME=cr   — Spring Boot in Cloud Run (dash-full-backend, us-central1)
+#                         Fronted by Next.js frontend (dash-nextjs-full-frontend)
+#                         Domain: dash-nextjs-full-frontend-*.run.app
+
 # ── Globals ───────────────────────────────────────────────────────────────────
 _STEP="startup"
 _on_exit() { local c=$?; [[ $c -ne 0 ]] && printf '\n[deploy.sh] ABORTED (exit %d) at step: %s\n' "$c" "$_STEP" >&2; }
@@ -13,7 +20,7 @@ _SKIP_DEFAULTS=0
 _TARGET=""
 DEPLOY_MODE=""
 DEPLOY_MODE_PREFIX=""
-BACKEND_RUNTIME="gke"
+BACKEND_RUNTIME="cr"
 USE_NEON="true"
 NEON_DATABASE_URL=""
 GCP_PROJECT=""
@@ -66,7 +73,11 @@ _deploy_remote() {
   _sync_daily_order_count
   _seed_typesense
 
-  _deploy_gke
+  if [[ "$BACKEND_RUNTIME" == "gke" ]]; then
+    _deploy_gke
+  else
+    BACKEND_URL=$(cd "$ROOT_DIR/infra" && pulumi stack output backendUrl 2>/dev/null || true)
+  fi
 
   _STEP="post-deploy"
   _patch_frontend_backend_url
