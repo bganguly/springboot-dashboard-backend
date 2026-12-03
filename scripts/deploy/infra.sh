@@ -401,13 +401,17 @@ _deploy_gke() {
   fi
 
   _STEP="grant cloud-build sa cluster-admin"
+  local _kubectl_bin
+  _kubectl_bin=$(command -v kubectl 2>/dev/null \
+    || command -v /usr/local/share/google-cloud-sdk/bin/kubectl 2>/dev/null \
+    || echo "kubectl")
   local _cb_project_num
   _cb_project_num=$(gcloud projects describe "$GCP_PROJECT" --format='value(projectNumber)')
   local _cb_sa="${_cb_project_num}-compute@developer.gserviceaccount.com"
-  kubectl create clusterrolebinding cloud-build-cluster-admin \
+  "$_kubectl_bin" create clusterrolebinding cloud-build-cluster-admin \
     --clusterrole=cluster-admin \
     --user="$_cb_sa" \
-    --dry-run=client -o yaml | kubectl apply -f -
+    --dry-run=client -o yaml | "$_kubectl_bin" apply -f -
 
   _STEP="gke deploy"
   local threshold=60; [[ "$DEPLOY_MODE" == "full" ]] && threshold=200
