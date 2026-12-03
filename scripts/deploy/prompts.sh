@@ -4,17 +4,20 @@
 
 _prompt_defaults_check() {
   local _db_label
-  local _saved_neon
+  local _saved_neon _saved_runtime
   _saved_neon=$(grep -E '^USE_NEON=' "$ROOT_DIR/.env.gcp.full" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
+  _saved_runtime=$(grep -E '^BACKEND_RUNTIME=' "$ROOT_DIR/.env.gcp.full" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
+  _saved_runtime="${_saved_runtime:-gke}"
   if [[ "$_saved_neon" == "true" ]]; then
     _db_label="Neon serverless Postgres (using saved creds)"
   else
     _db_label="Neon serverless Postgres (free tier, prompted next)"
   fi
+  local _rt_label="GKE  (dash-full-cluster, scales to zero via KEDA)"
   printf '\n=== springboot-dashboard-backend-gcp deploy ===\n\n'
   printf '  Defaults:\n'
   printf '    Target:   Full remote (GCP, 4M-row dataset)\n'
-  printf '    Backend:  Cloud Run  (serverless, scales to zero)\n'
+  printf '    Backend:  %s\n' "$_rt_label"
   printf '    Database: %s\n' "$_db_label"
   printf '    Search:   Postgres ILIKE trigram  (no Typesense)\n'
   printf '    Fulltext: Disabled  (instead see ILIKE trigram above)\n'
@@ -23,7 +26,7 @@ _prompt_defaults_check() {
   read -r _DFLT
   case "${_DFLT:-Y}" in
     [Nn]*) _SKIP_DEFAULTS=0 ;;
-    *)     _SKIP_DEFAULTS=1; _TARGET="remote"; DEPLOY_MODE="full"; BACKEND_RUNTIME="cr"
+    *)     _SKIP_DEFAULTS=1; _TARGET="remote"; DEPLOY_MODE="full"; BACKEND_RUNTIME="$_saved_runtime"
            USE_TYPESENSE="false"; USE_FULLTEXT="false"
            if [[ "$_saved_neon" == "true" ]]; then
              USE_NEON=$(grep -E '^USE_NEON=' "$ROOT_DIR/.env.gcp.full" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
@@ -41,7 +44,7 @@ _prompt_menu() {
   printf '  [1] Local  — Spring Boot on localhost + local Postgres (no GCP cost)'
   (( _local_running )) && printf ' [running]' || printf ' [not detected]'
   printf '\n'
-  printf '  [2] Full   — GCP: 4M-row dataset  · Cloud Run backend · Neon or GCE Postgres'
+  printf '  [2] Full   — GCP: 4M-row dataset  · GKE backend · Neon or GCE Postgres'
   (( _full_count > 0 )) && printf ' [%s resources active]' "$_full_count" || printf ' [not deployed]'
   printf '\n'
   printf '\nChoice [1/2, default 2]: '
@@ -53,32 +56,7 @@ _prompt_menu() {
 }
 
 _prompt_backend_runtime() {
-  [[ "$_TARGET" != "remote" ]] && return 0
-  local existing
-  existing=$(python3 -c "
-import re, sys
-try:
-    content = open('$ROOT_DIR/infra/Pulumi.${DEPLOY_MODE}.yaml').read()
-    m = re.search(r'backendRuntime:\s*(\S+)', content)
-    print(m.group(1) if m else 'cr')
-except Exception:
-    print('cr')
-" 2>/dev/null || echo "cr")
-  if [[ "$existing" == "gke" ]]; then
-    printf '\n  Backend: currently GKE (~$22/mo). Switch to Cloud Run (scales to zero)? [y/N]: '
-    read -r _BR
-    case "${_BR:-N}" in
-      [Yy]*) BACKEND_RUNTIME="cr"  ;;
-      *)     BACKEND_RUNTIME="gke" ;;
-    esac
-  else
-    printf '\n  Backend: Cloud Run (serverless, scales to zero). Keep Cloud Run? [Y/n]: '
-    read -r _BR
-    case "${_BR:-Y}" in
-      [Nn]*) BACKEND_RUNTIME="gke" ;;
-      *)     BACKEND_RUNTIME="cr"  ;;
-    esac
-  fi
+  BACKEND_RUNTIME="gke"
 }
 
 _prompt_database_backend() {
@@ -276,19 +254,13 @@ _prompt_fulltext() {
 _print_cost_summary() {
   [[ "$_TARGET" != "remote" ]] && return 0
   if [[ "$DEPLOY_MODE" == "lite" ]]; then
-    [[ "$USE_NEON" == "true" ]] && printf '  Cost: ~$0-2/mo (Cloud Run + Neon free tier)\n' \
-    || { [[ "$BACKEND_RUNTIME" == "gke" ]] \
-      && printf '  Cost: ~$66/mo (GKE + VM)\n' \
-      || printf '  Cost: ~$52/mo (Cloud Run + VM)\n'; }
+    [[ "$USE_NEON" == "true" ]] && printf '  Cost: ~$0-2/mo (GKE + Neon free tier)\n' \
+      || printf '  Cost: ~$66/mo (GKE + VM)\n'
   else
     if [[ "$USE_NEON" == "true" ]]; then
-      printf '  Cost: ~$1-3/mo (Full · Cloud Run + Neon free tier)\n'
-    elif [[ "$BACKEND_RUNTIME" == "gke" ]]; then
-      printf '\n!! FULL + GKE + VM — ~$200-300/mo — tear down when done !!\n'
-      printf '  Type YES to continue: '; read -r _FULL_CONFIRM
-      [[ "$_FULL_CONFIRM" == "YES" ]] || { printf 'Aborted.\n'; exit 0; }
+      printf '  Cost: ~$1-3/mo (Full · GKE + Neon free tier)\n'
     else
-      printf '\n!! FULL + Cloud Run + VM — ~$52/mo — tear down when done !!\n'
+      printf '\n!! FULL + GKE + VM — ~$200-300/mo — tear down when done !!\n'
       printf '  Type YES to continue: '; read -r _FULL_CONFIRM
       [[ "$_FULL_CONFIRM" == "YES" ]] || { printf 'Aborted.\n'; exit 0; }
     fi

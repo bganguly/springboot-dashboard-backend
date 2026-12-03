@@ -83,17 +83,13 @@ _teardown_remote() {
 
   if gcloud container clusters describe "$_GKE_CLUSTER" \
       --zone "$_GKE_ZONE" --project "$GCP_PROJECT" >/dev/null 2>&1; then
-    if [[ "${BACKEND_RUNTIME:-gke}" == "gke" ]]; then
-      printf '[infra-down] Deleting GKE cluster %s (zero ongoing cost)...\n' "$_GKE_CLUSTER"
-      gcloud container clusters delete "$_GKE_CLUSTER" \
-        --zone "$_GKE_ZONE" --project "$GCP_PROJECT" --quiet
-      printf '[infra-down] GKE cluster deleted.\n'
-    else
-      printf '[infra-down] BACKEND_RUNTIME=%s — leaving GKE cluster %s intact (Cloud Run is the active runtime).\n' "$BACKEND_RUNTIME" "$_GKE_CLUSTER"
-    fi
+    printf '[infra-down] Deleting GKE cluster %s (zero ongoing cost)...\n' "$_GKE_CLUSTER"
+    gcloud container clusters delete "$_GKE_CLUSTER" \
+      --zone "$_GKE_ZONE" --project "$GCP_PROJECT" --quiet
+    printf '[infra-down] GKE cluster deleted.\n'
   fi
 
-  printf '[infra-down] Destroying Cloud Run, Postgres VM, VPC, Secret Manager, Artifact Registry...\n'
+  printf '[infra-down] Destroying Postgres VM, VPC, Secret Manager, Artifact Registry...\n'
 
   cd "$INFRA_DIR"
   npm install --prefer-offline 2>/dev/null || npm install
@@ -199,12 +195,6 @@ if (( _P_IS_GKE )); then
     --zone "$_P_ZONE" --project "$GCP_PROJECT" \
     --format="value(currentNodeCount)" 2>/dev/null || echo "?")
   printf '  Current: GKE · nodes=%s\n' "$_P_NODES"
-else
-  _P_CR_MIN=$(gcloud run services describe "${_P_PREFIX}-backend" \
-    --region "$GCP_REGION" --project "$GCP_PROJECT" \
-    --format="value(spec.template.metadata.annotations['autoscaling.knative.dev/minScale'])" \
-    2>/dev/null || echo "?")
-  printf '  Current: Cloud Run · min-instances=%s\n' "${_P_CR_MIN:-0}"
 fi
 
 _SCHED_UP_STATE=$(gcloud scheduler jobs describe "${_P_PREFIX}-gke-scale-up" \
@@ -235,11 +225,6 @@ case "${_PRE_ACTION:-}" in
         --node-pool default-pool --num-nodes 1 \
         --zone "$_P_ZONE" --project "$GCP_PROJECT" --quiet
       printf '  Node coming up — Spring Boot ready in ~2-3 min.\n'
-    else
-      gcloud scheduler jobs run "${_P_PREFIX}-scale-up-backend" \
-        --location "$GCP_REGION" --project "$GCP_PROJECT" 2>/dev/null \
-        && printf '  Started — Cloud Run min-instances now 1.\n' \
-        || printf '  (scheduler job not yet created — will exist after first deploy)\n'
     fi
     exit 0
     ;;
@@ -250,11 +235,6 @@ case "${_PRE_ACTION:-}" in
         --node-pool default-pool --num-nodes 0 \
         --zone "$_P_ZONE" --project "$GCP_PROJECT" --quiet
       printf '  Stopped — no node charges until next start.\n'
-    else
-      gcloud scheduler jobs run "${_P_PREFIX}-scale-down-backend" \
-        --location "$GCP_REGION" --project "$GCP_PROJECT" 2>/dev/null \
-        && printf '  Stopped — Cloud Run min-instances now 0.\n' \
-        || printf '  (scheduler job not yet created — will exist after first deploy)\n'
     fi
     exit 0
     ;;
@@ -279,15 +259,9 @@ case "${_PRE_ACTION:-}" in
         printf '  Nodes stopped.\n'
       fi
     fi
-    if (( _P_IS_GKE )); then
-      gcloud scheduler jobs pause "${_P_PREFIX}-gke-scale-up"   --location "$GCP_REGION" --project "$GCP_PROJECT" && \
-      gcloud scheduler jobs pause "${_P_PREFIX}-gke-scale-down" --location "$GCP_REGION" --project "$GCP_PROJECT" && \
-      printf '  Schedule suspended.\n' || printf '  ERROR: failed to suspend one or both scheduler jobs.\n'
-    else
-      gcloud scheduler jobs pause "${_P_PREFIX}-scale-up-backend"   --location "$GCP_REGION" --project "$GCP_PROJECT" && \
-      gcloud scheduler jobs pause "${_P_PREFIX}-scale-down-backend" --location "$GCP_REGION" --project "$GCP_PROJECT" && \
-      printf '  Schedule suspended.\n' || printf '  ERROR: failed to suspend one or both scheduler jobs.\n'
-    fi
+    gcloud scheduler jobs pause "${_P_PREFIX}-gke-scale-up"   --location "$GCP_REGION" --project "$GCP_PROJECT" && \
+    gcloud scheduler jobs pause "${_P_PREFIX}-gke-scale-down" --location "$GCP_REGION" --project "$GCP_PROJECT" && \
+    printf '  Schedule suspended.\n' || printf '  ERROR: failed to suspend one or both scheduler jobs.\n'
     exit 0
     ;;
   4)
@@ -299,29 +273,23 @@ case "${_PRE_ACTION:-}" in
       printf '  Scheduler jobs not yet created — run a full deploy first.\n'
       exit 1
     fi
-    if (( _P_IS_GKE )); then
-      _SCHED_SA="${_P_PREFIX}-gke-sched-sa@${GCP_PROJECT}.iam.gserviceaccount.com"
-      _PROJ_NUM=$(gcloud projects describe "$GCP_PROJECT" --format="value(projectNumber)" 2>/dev/null || true)
-      _CS_AGENT="serviceAccount:service-${_PROJ_NUM}@gcp-sa-cloudscheduler.iam.gserviceaccount.com"
-      _BOUND=$(gcloud iam service-accounts get-iam-policy "$_SCHED_SA" \
-        --project "$GCP_PROJECT" --format=json 2>/dev/null \
-        | python3 -c "import sys,json;d=json.load(sys.stdin);print('yes' if any('serviceAccountTokenCreator' in b.get('role','') and any('cloudscheduler' in m for m in b.get('members',[])) for b in d.get('bindings',[])) else 'no')" 2>/dev/null || echo "no")
-      if [[ "$_BOUND" != "yes" ]]; then
-        printf '  Fixing scheduler IAM (missing token-creator binding)...\n'
-        gcloud iam service-accounts add-iam-policy-binding "$_SCHED_SA" \
-          --member="$_CS_AGENT" \
-          --role="roles/iam.serviceAccountTokenCreator" \
-          --project="$GCP_PROJECT" --quiet
-        printf '  IAM binding applied.\n'
-      fi
-      gcloud scheduler jobs resume "${_P_PREFIX}-gke-scale-up"   --location "$GCP_REGION" --project "$GCP_PROJECT" && \
-      gcloud scheduler jobs resume "${_P_PREFIX}-gke-scale-down" --location "$GCP_REGION" --project "$GCP_PROJECT" && \
-      printf '  Schedule resumed — nodes will start at next 8am weekday run.\n' || printf '  ERROR: failed to resume one or both scheduler jobs.\n'
-    else
-      gcloud scheduler jobs resume "${_P_PREFIX}-scale-up-backend"   --location "$GCP_REGION" --project "$GCP_PROJECT" && \
-      gcloud scheduler jobs resume "${_P_PREFIX}-scale-down-backend" --location "$GCP_REGION" --project "$GCP_PROJECT" && \
-      printf '  Schedule resumed.\n' || printf '  ERROR: failed to resume one or both scheduler jobs.\n'
+    _SCHED_SA="${_P_PREFIX}-gke-sched-sa@${GCP_PROJECT}.iam.gserviceaccount.com"
+    _PROJ_NUM=$(gcloud projects describe "$GCP_PROJECT" --format="value(projectNumber)" 2>/dev/null || true)
+    _CS_AGENT="serviceAccount:service-${_PROJ_NUM}@gcp-sa-cloudscheduler.iam.gserviceaccount.com"
+    _BOUND=$(gcloud iam service-accounts get-iam-policy "$_SCHED_SA" \
+      --project "$GCP_PROJECT" --format=json 2>/dev/null \
+      | python3 -c "import sys,json;d=json.load(sys.stdin);print('yes' if any('serviceAccountTokenCreator' in b.get('role','') and any('cloudscheduler' in m for m in b.get('members',[])) for b in d.get('bindings',[])) else 'no')" 2>/dev/null || echo "no")
+    if [[ "$_BOUND" != "yes" ]]; then
+      printf '  Fixing scheduler IAM (missing token-creator binding)...\n'
+      gcloud iam service-accounts add-iam-policy-binding "$_SCHED_SA" \
+        --member="$_CS_AGENT" \
+        --role="roles/iam.serviceAccountTokenCreator" \
+        --project="$GCP_PROJECT" --quiet
+      printf '  IAM binding applied.\n'
     fi
+    gcloud scheduler jobs resume "${_P_PREFIX}-gke-scale-up"   --location "$GCP_REGION" --project "$GCP_PROJECT" && \
+    gcloud scheduler jobs resume "${_P_PREFIX}-gke-scale-down" --location "$GCP_REGION" --project "$GCP_PROJECT" && \
+    printf '  Schedule resumed — nodes will start at next 8am weekday run.\n' || printf '  ERROR: failed to resume one or both scheduler jobs.\n'
     exit 0
     ;;
 esac
