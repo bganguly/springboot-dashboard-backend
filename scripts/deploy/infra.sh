@@ -400,30 +400,6 @@ _deploy_gke() {
       --network "${DEPLOY_MODE_PREFIX}-vpc" --subnetwork "${DEPLOY_MODE_PREFIX}-subnet" --quiet
   fi
 
-  _STEP="keda install"
-  if ! kubectl get namespace keda >/dev/null 2>&1; then
-    printf '\n  Installing KEDA...\n'
-    helm repo add kedacore https://kedacore.github.io/charts 2>/dev/null || true
-    helm repo update kedacore
-    helm upgrade --install keda kedacore/keda \
-      --namespace keda --create-namespace \
-      --version 2.16.0 \
-      --set crds.install=true \
-      --wait --timeout=5m
-  else
-    printf '  KEDA already installed.\n'
-  fi
-
-  _STEP="keda http add-on install"
-  printf '\n  Installing KEDA HTTP Add-on in dash namespace...\n'
-  helm repo add kedacore https://kedacore.github.io/charts 2>/dev/null || true
-  helm repo update kedacore
-  helm upgrade --install http-add-on kedacore/keda-add-ons-http \
-    --namespace dash --create-namespace \
-    --set operator.watchNamespace=dash \
-    --version 0.9.0 \
-    --wait --timeout=5m
-
   _STEP="gke deploy"
   local threshold=60; [[ "$DEPLOY_MODE" == "full" ]] && threshold=200
   printf '\n  Deploying to GKE via Cloud Build...\n'
