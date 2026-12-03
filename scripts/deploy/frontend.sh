@@ -87,7 +87,11 @@ _post_deploy_checks() {
   if [[ "$BACKEND_RUNTIME" == "gke" ]]; then
     local ns="${_GKE_NS:-${DEPLOY_MODE_PREFIX}}"
     local ready
-    ready=$(kubectl get deployment "${ns}-backend" -n "$ns" \
+    local _kubectl_fe
+    _kubectl_fe=$(command -v kubectl 2>/dev/null \
+      || command -v /usr/local/share/google-cloud-sdk/bin/kubectl 2>/dev/null \
+      || echo "kubectl")
+    ready=$("$_kubectl_fe" get deployment "${ns}-backend" -n "$ns" \
       -o jsonpath='{.status.readyReplicas}' 2>/dev/null || echo "0")
     [[ "${ready:-0}" -ge 1 ]] && _chk 3 "GKE deployment ready" 1 "${ready} replica(s)" \
       || _chk 3 "GKE deployment ready" 0 "readyReplicas=${ready:-0}"

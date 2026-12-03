@@ -431,10 +431,14 @@ _deploy_gke() {
 
   printf '  Waiting for LoadBalancer IP...\n'
   gcloud container clusters get-credentials "$cluster" --zone "$zone" --project "$GCP_PROJECT" --quiet
+  local _kubectl
+  _kubectl=$(command -v kubectl 2>/dev/null \
+    || command -v /usr/local/share/google-cloud-sdk/bin/kubectl 2>/dev/null \
+    || echo "kubectl")
   BACKEND_URL=""
   for _i in $(seq 1 60); do
     local ip
-    ip=$(kubectl get svc "${_GKE_NS}-backend" -n "$_GKE_NS" \
+    ip=$("$_kubectl" get svc "${_GKE_NS}-backend" -n "$_GKE_NS" \
       -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
     [[ -n "$ip" ]] && { BACKEND_URL="http://${ip}"; break; }
     printf '  waiting for LoadBalancer (%d/60)...\n' "$_i"; sleep 10
