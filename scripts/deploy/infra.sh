@@ -400,6 +400,15 @@ _deploy_gke() {
       --network "${DEPLOY_MODE_PREFIX}-vpc" --subnetwork "${DEPLOY_MODE_PREFIX}-subnet" --quiet
   fi
 
+  _STEP="grant cloud-build sa cluster-admin"
+  local _cb_project_num
+  _cb_project_num=$(gcloud projects describe "$GCP_PROJECT" --format='value(projectNumber)')
+  local _cb_sa="${_cb_project_num}-compute@developer.gserviceaccount.com"
+  kubectl create clusterrolebinding cloud-build-cluster-admin \
+    --clusterrole=cluster-admin \
+    --user="$_cb_sa" \
+    --dry-run=client -o yaml | kubectl apply -f -
+
   _STEP="gke deploy"
   local threshold=60; [[ "$DEPLOY_MODE" == "full" ]] && threshold=200
   printf '\n  Deploying to GKE via Cloud Build...\n'
