@@ -32,8 +32,9 @@ steps:
         _sed deployment.yaml \
           | sed "s|failureThreshold: 60|failureThreshold: $_STARTUP_THRESHOLD|g" \
           | kubectl apply -f -
-        _sed service.yaml    | kubectl apply -f -
-        _sed hpa.yaml        | kubectl apply -f -
+        _sed service.yaml     | kubectl apply -f -
+        _sed service-app.yaml | kubectl apply -f -
+        _sed hpa.yaml         | kubectl apply -f -
         kubectl delete ingress "${_ns}-backend" -n "${_ns}" --ignore-not-found
 
         kubectl create serviceaccount "${_ns}-ksa" -n "${_ns}" \

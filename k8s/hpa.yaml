@@ -1,25 +1,16 @@
-apiVersion: keda.sh/v1alpha1
-kind: ScaledObject
+apiVersion: http.keda.sh/v1alpha1
+kind: HTTPScaledObject
 metadata:
   name: dash-backend
   namespace: dash
 spec:
+  hosts:
+    - "*"
+  scaledownPeriod: 900
   scaleTargetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: dash-backend
-  minReplicaCount: 0
-  maxReplicaCount: 5
-  cooldownPeriod: 300
-  pollingInterval: 30
-  triggers:
-    - type: cron
-      metadata:
-        timezone: America/Los_Angeles
-        start: "0 8 * * 1-5"
-        end: "0 17 * * 1-5"
-        desiredReplicas: "1"
-    - type: cpu
-      metricType: Utilization
-      metadata:
-        value: "70"
+    deployment: dash-backend
+    service: dash-backend-app
+    port: 8080
+  replicas:
+    min: 0
+    max: 5

@@ -414,6 +414,16 @@ _deploy_gke() {
     printf '  KEDA already installed.\n'
   fi
 
+  _STEP="keda http add-on install"
+  printf '\n  Installing KEDA HTTP Add-on in dash namespace...\n'
+  helm repo add kedacore https://kedacore.github.io/charts 2>/dev/null || true
+  helm repo update kedacore
+  helm upgrade --install http-add-on kedacore/keda-add-ons-http \
+    --namespace dash --create-namespace \
+    --set operator.watchNamespace=dash \
+    --version 0.9.0 \
+    --wait --timeout=5m
+
   _STEP="gke deploy"
   local threshold=60; [[ "$DEPLOY_MODE" == "full" ]] && threshold=200
   printf '\n  Deploying to GKE via Cloud Build...\n'

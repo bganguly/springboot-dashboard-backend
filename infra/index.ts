@@ -257,7 +257,7 @@ if (backendRuntime === "gke") {
 }
 
 // GKE node scaling is handled by GCP Cluster Autoscaler (min=0, max=2).
-// Pod scaling is handled by KEDA ScaledObject in k8s/hpa.yaml.
+// Pod scaling is handled by KEDA HTTP Add-on HTTPScaledObject in k8s/hpa.yaml (idle 15 min → scale to 0).
 
 // ── DB VM scheduler (GCE mode only, weekdays 7:45am start → 5:10pm stop Pacific) ─
 // Skipped when useNeon=true — no VM to schedule.

@@ -5,7 +5,7 @@ metadata:
   namespace: dash
 spec:
   selector:
-    app: dash-backend
+    app: keda-add-ons-http-interceptor
   ports:
     - name: http
       port: 80
