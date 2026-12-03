@@ -22,14 +22,17 @@ steps:
           --namespace keda --create-namespace \
           --version 2.16.0 \
           --set crds.install=true \
-          --wait --timeout=5m
+          --timeout=10m
 
         # Install KEDA HTTP Add-on in dash namespace (watches dash only)
         helm upgrade --install http-add-on kedacore/keda-add-ons-http \
           --namespace dash --create-namespace \
           --set operator.watchNamespace=dash \
           --version 0.9.0 \
-          --wait --timeout=5m
+          --timeout=10m
+
+        # Wait for HTTPScaledObject CRD to be established before applying hpa.yaml
+        kubectl wait --for=condition=Established crd/httpscaledobjects.http.keda.sh --timeout=120s
 
         # Scale to 0 before applying to clear all pods from stale ReplicaSets.
         # Deleting individual Pending pods doesn't work — the RS controller
