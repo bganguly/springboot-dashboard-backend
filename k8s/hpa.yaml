@@ -1,5 +1,5 @@
-apiVersion: autoscaling/v2
-kind: HorizontalPodAutoscaler
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
 metadata:
   name: dash-backend
   namespace: dash
@@ -8,18 +8,18 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: dash-backend
-  minReplicas: 1
-  maxReplicas: 5
-  metrics:
-    - type: Resource
-      resource:
-        name: cpu
-        target:
-          type: Utilization
-          averageUtilization: 70
-    - type: Resource
-      resource:
-        name: memory
-        target:
-          type: Utilization
-          averageUtilization: 80
+  minReplicaCount: 0
+  maxReplicaCount: 5
+  cooldownPeriod: 300
+  pollingInterval: 30
+  triggers:
+    - type: cron
+      metadata:
+        timezone: America/Los_Angeles
+        start: "0 8 * * 1-5"
+        end: "0 17 * * 1-5"
+        desiredReplicas: "1"
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: "70"

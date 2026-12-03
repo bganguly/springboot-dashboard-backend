@@ -388,15 +388,6 @@ _deploy_gke() {
     else
       printf '  GKE cluster %s exists (%s).\n' "$cluster" "$machine_type"
       gcloud container clusters get-credentials "$cluster" --zone "$zone" --project "$GCP_PROJECT" --quiet
-      local nodes
-      nodes=$(gcloud container clusters describe "$cluster" --zone "$zone" --project "$GCP_PROJECT" \
-        --format="value(currentNodeCount)" 2>/dev/null || echo "0")
-      if [[ "${nodes:-0}" == "0" ]]; then
-        printf '  Scaling up to 1 node...\n'
-        gcloud container clusters resize "$cluster" \
-          --node-pool default-pool --num-nodes 1 --zone "$zone" --project "$GCP_PROJECT" --quiet
-        printf '  Waiting ~60s for readiness...\n'; sleep 60
-      fi
     fi
   fi
 
@@ -405,7 +396,22 @@ _deploy_gke() {
     gcloud container clusters create "$cluster" \
       --zone "$zone" --project "$GCP_PROJECT" \
       --machine-type "$machine_type" --num-nodes 1 \
+      --enable-autoscaling --min-nodes=0 --max-nodes=2 \
       --network "${DEPLOY_MODE_PREFIX}-vpc" --subnetwork "${DEPLOY_MODE_PREFIX}-subnet" --quiet
+  fi
+
+  _STEP="keda install"
+  if ! kubectl get namespace keda >/dev/null 2>&1; then
+    printf '\n  Installing KEDA...\n'
+    helm repo add kedacore https://kedacore.github.io/charts 2>/dev/null || true
+    helm repo update kedacore
+    helm upgrade --install keda kedacore/keda \
+      --namespace keda --create-namespace \
+      --version 2.16.0 \
+      --set crds.install=true \
+      --wait --timeout=5m
+  else
+    printf '  KEDA already installed.\n'
   fi
 
   _STEP="gke deploy"

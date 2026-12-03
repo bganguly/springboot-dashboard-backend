@@ -256,61 +256,8 @@ if (backendRuntime === "gke") {
   _feStaticIp = feStaticIp.address;
 }
 
-// ── GKE node-pool scheduler (gke mode only, weekdays 8am–5pm Pacific) ────────
-if (backendRuntime === "gke") {
-  const _gkeZone    = `${region}-a`;
-  const _gkeCluster = `${namePrefix}-cluster`;
-  const _resizeUri  = `https://container.googleapis.com/v1/projects/${project}/zones/${_gkeZone}/clusters/${_gkeCluster}/nodePools/default-pool/setSize`;
-
-  const gkeSchedSa = new gcp.serviceaccount.Account("gke-sched-sa", {
-    accountId: `${namePrefix}-gke-sched-sa`,
-    displayName: "GKE node-pool scheduler",
-  });
-
-  new gcp.projects.IAMMember("gke-sched-cluster-admin", {
-    project,
-    role: "roles/container.clusterAdmin",
-    member: pulumi.interpolate`serviceAccount:${gkeSchedSa.email}`,
-  });
-
-  const projectData = gcp.organizations.getProject({ projectId: project });
-  new gcp.serviceaccount.IAMMember("gke-sched-sa-token-creator", {
-    serviceAccountId: gkeSchedSa.name,
-    role: "roles/iam.serviceAccountTokenCreator",
-    member: pulumi.interpolate`serviceAccount:service-${pulumi.output(projectData).apply(p => p.number)}@gcp-sa-cloudscheduler.iam.gserviceaccount.com`,
-  });
-
-  const _nodeUp   = Buffer.from(JSON.stringify({ nodeCount: 1 })).toString("base64");
-  const _nodeDown = Buffer.from(JSON.stringify({ nodeCount: 0 })).toString("base64");
-
-  new gcp.cloudscheduler.Job("gke-scale-up", {
-    name: `${namePrefix}-gke-scale-up`,
-    region,
-    schedule: "0 8 * * 1-5",
-    timeZone: "America/Los_Angeles",
-    httpTarget: {
-      uri: _resizeUri,
-      httpMethod: "POST",
-      body: _nodeUp,
-      headers: { "Content-Type": "application/json" },
-      oauthToken: { serviceAccountEmail: gkeSchedSa.email, scope: "https://www.googleapis.com/auth/cloud-platform" },
-    },
-  }, { dependsOn: apis });
-
-  new gcp.cloudscheduler.Job("gke-scale-down", {
-    name: `${namePrefix}-gke-scale-down`,
-    region,
-    schedule: "0 17 * * 1-5",
-    timeZone: "America/Los_Angeles",
-    httpTarget: {
-      uri: _resizeUri,
-      httpMethod: "POST",
-      body: _nodeDown,
-      headers: { "Content-Type": "application/json" },
-      oauthToken: { serviceAccountEmail: gkeSchedSa.email, scope: "https://www.googleapis.com/auth/cloud-platform" },
-    },
-  }, { dependsOn: apis });
-}
+// GKE node scaling is handled by GCP Cluster Autoscaler (min=0, max=2).
+// Pod scaling is handled by KEDA ScaledObject in k8s/hpa.yaml.
 
 // ── DB VM scheduler (GCE mode only, weekdays 7:45am start → 5:10pm stop Pacific) ─
 // Skipped when useNeon=true — no VM to schedule.
