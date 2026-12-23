@@ -6,10 +6,10 @@ cd "$ROOT_DIR"
 
 # BACKEND_RUNTIME=gke  — Spring Boot in GKE (dash-full-cluster, namespace dash-full)
 #                         Fronted by React frontend via GKE Ingress + ManagedCert
-#                         Domain: react-dashboard.cascadestaffinggroup.com
-# BACKEND_RUNTIME=cr   — Spring Boot in Cloud Run (dash-full-backend, us-central1)
-#                         Fronted by Next.js frontend (dash-nextjs-full-frontend)
-#                         Domain: dash-nextjs-full-frontend-*.run.app
+#                         Domain: react-dashboard.cascadestaffinggroup.com (not currently live)
+# BACKEND_RUNTIME=cr   — Spring Boot in Cloud Run (dash-full-backend, us-central1) [currently live]
+#                         Fronted by React frontend (dash-react-frontend-*.run.app)
+#                         and Next.js frontend (dash-nextjs-full-frontend-*.run.app)
 
 # ── Globals ───────────────────────────────────────────────────────────────────
 _STEP="startup"
