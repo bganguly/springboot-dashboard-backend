@@ -9,11 +9,23 @@ container images stored in Artifact Registry (analogous to ECR + ECS/EKS in AWS 
 
 ## Live Service
 
+This backend is shared by two independent frontends — one React SPA (Vite) and one Next.js App Router app — deployed as separate Cloud Run services. Both proxy `/api/*` through Nginx to the same Spring Boot instance; the backend has no knowledge of which frontend is calling it.
+
+### React + Spring Boot (GKE backend)
+
 | Endpoint | URL |
 |---|---|
-| **API Explorer** | https://react-dashboard.cascadestaffinggroup.com/api-explorer |
-| **Dashboard** | https://react-dashboard.cascadestaffinggroup.com/ |
-| **Portfolio demo** | https://bganguly.github.io/#nextjs_springboot (one of several UIs that use this backend) |
+| **Dashboard** | https://dash-react-frontend-77y7e2wykq-uc.a.run.app |
+| **API Explorer** | https://dash-react-frontend-77y7e2wykq-uc.a.run.app/api-explorer |
+| **Portfolio demo** | https://bganguly.github.io/#orders_dashboard |
+
+### Next.js + Spring Boot (Cloud Run backend)
+
+| Endpoint | URL |
+|---|---|
+| **Dashboard** | https://dash-nextjs-full-frontend-77y7e2wykq-uc.a.run.app/ |
+| **API Explorer** | https://dash-nextjs-full-frontend-77y7e2wykq-uc.a.run.app/api-explorer |
+| **Portfolio demo** | https://bganguly.github.io/#nextjs_springboot |
 
 > Cloud Run scales to zero when idle; the first request after a period of inactivity may have a slight delay.
 
