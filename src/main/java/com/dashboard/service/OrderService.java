@@ -3,6 +3,7 @@ package com.dashboard.service;
 import com.dashboard.dto.*;
 import com.dashboard.entity.*;
 import com.dashboard.repository.*;
+import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -18,6 +19,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@NoArgsConstructor(force = true)
 public class OrderService {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
