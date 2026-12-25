@@ -22,4 +22,4 @@ if [ -n "${DATABASE_URL:-}" ]; then
   printf '[entrypoint] Postgres is up.\n'
 fi
 
-exec java -jar app.jar
+exec java --enable-preview -jar app.jar

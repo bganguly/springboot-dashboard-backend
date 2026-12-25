@@ -57,7 +57,7 @@ public class FlywayConfig {
         try (var conn = flyway.getConfiguration().getDataSource().getConnection();
              var stmt = conn.createStatement()) {
             stmt.execute("DROP TABLE flyway_schema_history");
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
     }
 
     // local-dev.sh / prepare-demo-data.sh apply the V*.sql files directly via

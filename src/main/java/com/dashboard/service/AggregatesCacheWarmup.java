@@ -9,7 +9,10 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Gatherers;
+import java.util.stream.Stream;
 
 /**
  * Pre-warms the in-process aggregates cache on startup with the all-time and
@@ -26,6 +29,8 @@ public class AggregatesCacheWarmup implements ApplicationRunner {
     private final AggregateService aggregateService;
     private final AggregatesCache aggregatesCache;
     private final NamedParameterJdbcTemplate jdbc;
+
+    private record DateRange(String from, String to) {}
 
     @Override
     public void run(ApplicationArguments args) {
@@ -45,8 +50,11 @@ public class AggregatesCacheWarmup implements ApplicationRunner {
             }
             String from90 = java.time.LocalDate.parse(maxDate).minusDays(89).toString();
 
-            warmOne(minDate, maxDate, DEFAULT_TOP_N);
-            warmOne(from90, maxDate, DEFAULT_TOP_N);
+            // Gatherers.mapConcurrent (JDK 24, standard): run both warmup ranges
+            // concurrently on virtual threads instead of sequentially.
+            Stream.of(new DateRange(minDate, maxDate), new DateRange(from90, maxDate))
+                    .gather(Gatherers.mapConcurrent(2, r -> { warmOne(r.from(), r.to(), DEFAULT_TOP_N); return r; }))
+                    .forEach(_ -> {});
         } catch (Exception e) {
             log.warn("AggregatesCacheWarmup: failed (non-fatal): {}", e.getMessage());
         }

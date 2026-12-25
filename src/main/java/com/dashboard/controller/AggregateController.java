@@ -10,8 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
+import java.util.concurrent.StructuredTaskScope;
 
 @RestController
 @RequestMapping("/api/aggregates")
@@ -20,7 +19,6 @@ public class AggregateController {
 
     private final AggregateService aggregateService;
     private final AggregatesCache aggregatesCache;
-    private final Executor virtualThreadExecutor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
 
     @GetMapping
     public ResponseEntity<?> get(
@@ -33,7 +31,7 @@ public class AggregateController {
             @RequestParam(required = false) BigDecimal maxTotal,
             @RequestParam(required = false) Integer topCategories,
             @RequestParam(defaultValue = "true") boolean includeData,
-            @RequestParam(defaultValue = "true") boolean includeTotal) {
+            @RequestParam(defaultValue = "true") boolean includeTotal) throws Exception {
 
         boolean noFilters = (q == null || q.isBlank())
                 && (status == null || status.isBlank())
@@ -46,24 +44,30 @@ public class AggregateController {
             if (cached.isPresent()) return ResponseEntity.ok(cached.get());
         }
 
-        CompletableFuture<?> dataFuture = includeData
-                ? CompletableFuture.supplyAsync(
-                        () -> aggregateService.getDailyAggregates(from, to, q, status, regionCode, minTotal, maxTotal, topCategories),
-                        virtualThreadExecutor)
-                : CompletableFuture.completedFuture(null);
-        CompletableFuture<?> totalFuture = includeTotal
-                ? CompletableFuture.supplyAsync(
-                        () -> aggregateService.getExactTotal(from, to, q, status, regionCode, minTotal, maxTotal),
-                        virtualThreadExecutor)
-                : CompletableFuture.completedFuture(null);
+        // StructuredTaskScope (JDK 29 preview): fork both queries concurrently on
+        // virtual threads; ShutdownOnFailure cancels the sibling if either throws.
+        Object data;
+        Long totalOrders;
+        try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {
+            var dataTask = includeData
+                    ? scope.fork(() -> (Object) aggregateService.getDailyAggregates(
+                            from, to, q, status, regionCode, minTotal, maxTotal, topCategories))
+                    : null;
+            var totalTask = includeTotal
+                    ? scope.fork(() -> aggregateService.getExactTotal(
+                            from, to, q, status, regionCode, minTotal, maxTotal))
+                    : null;
 
-        var data = dataFuture.join();
-        var totalOrders = totalFuture.join();
+            scope.join().throwIfFailed();
+
+            data = dataTask != null ? dataTask.get() : null;
+            totalOrders = totalTask != null ? totalTask.get() : null;
+        }
 
         Map<String, Object> body = new HashMap<>();
         if (includeData) body.put("data", data);
         if (includeTotal) {
-            long raw = (Long) totalOrders;
+            long raw = totalOrders;
             body.put("totalOrders", OrderService.adjustCount(raw));
             body.put("totalOrdersApproximate", OrderService.isApproximateCount(raw));
         }

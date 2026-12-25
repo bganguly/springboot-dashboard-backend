@@ -249,7 +249,7 @@ public class OrderService {
                     "SELECT total FROM count_cache WHERE cache_key = :k AND cached_at > NOW() - INTERVAL '30 days'",
                     new MapSqlParameterSource("k", cacheKey), Long.class);
                 if (!hit.isEmpty()) return hit.get(0);
-            } catch (Exception ignored) {}
+            } catch (Exception _) {}
             // Cap the scan at COUNT_SENTINEL rows — if the subquery returns exactly
             // COUNT_SENTINEL it means there are at least that many rows (exact unknown)
             String cappedSql = "SELECT COUNT(*) FROM (SELECT 1 FROM orders o " + regionJoin + where +
@@ -263,7 +263,7 @@ public class OrderService {
                         "INSERT INTO count_cache (cache_key, total, cached_at) VALUES (:k, :t, NOW()) " +
                         "ON CONFLICT (cache_key) DO UPDATE SET total = :t, cached_at = NOW()",
                         new MapSqlParameterSource("k", cacheKey).addValue("t", capped));
-                } catch (Exception ignored) {}
+                } catch (Exception _) {}
             }
             return capped;
         }
@@ -351,7 +351,7 @@ public class OrderService {
                     "substring(cache_key from 'q=([^&]*)') = '' " +
                     "OR (:searchText IS NOT NULL AND :searchText ILIKE '%' || substring(cache_key from 'q=([^&]*)') || '%')",
                     new MapSqlParameterSource("searchText", searchText));
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
 
         return Map.of(
                 "id", saved.getId(),
@@ -436,7 +436,7 @@ public class OrderService {
                 "SELECT total FROM count_cache WHERE cache_key = :k AND cached_at > NOW() - INTERVAL '30 days'",
                 new MapSqlParameterSource("k", cacheKey), Long.class);
             if (!hit.isEmpty()) return hit.get(0);
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
 
         long total = Objects.requireNonNull(jdbc.queryForObject(countSql, params, Long.class));
 
@@ -445,7 +445,7 @@ public class OrderService {
                 "INSERT INTO count_cache (cache_key, total, cached_at) VALUES (:k, :t, NOW()) " +
                 "ON CONFLICT (cache_key) DO UPDATE SET total = :t, cached_at = NOW()",
                 new MapSqlParameterSource("k", cacheKey).addValue("t", total));
-        } catch (Exception ignored) {}
+        } catch (Exception _) {}
 
         return total;
     }
