@@ -22,4 +22,7 @@ if [ -n "${DATABASE_URL:-}" ]; then
   printf '[entrypoint] Postgres is up.\n'
 fi
 
-exec java --enable-preview -jar app.jar
+exec java --enable-preview \
+  --add-opens java.base/java.lang=ALL-UNNAMED \
+  --add-opens java.base/java.lang.reflect=ALL-UNNAMED \
+  -jar app.jar
