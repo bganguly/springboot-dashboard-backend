@@ -1,9 +1,20 @@
-# Dashboard Backend — Spring Boot + GCP Cloud Run
+# Dashboard Backend — Spring Boot + GCP Cloud Run (JDK 29)
 
-Production-grade **Java 21 / Spring Boot 4** REST API delivering sub-second responses across
+> **Branch:** `main` — Java 29 Early Access build (EA build 3, 2026-12-17). Showcases JDK 29 features: structured concurrency (JEP 505), stream gatherers, scoped values, and unnamed variables — all running on Spring Boot 4.2.1 / Spring Framework 7. For the stable JDK 21 baseline, see the [`jdk-21`](https://github.com/bganguly/springboot-dashboard-backend/tree/jdk-21) branch.
+
+Production-grade **Java 29 EA / Spring Boot 4.2.1** REST API delivering sub-second responses across
 4 million orders: full-text search, pre-aggregated analytics tables, serverless autoscaling,
 and declarative Pulumi IaC on GCP. Supports both Cloud Run and GKE as backend runtimes with
 container images stored in Artifact Registry (analogous to ECR + ECS/EKS in AWS deployments).
+
+### JDK 29 features applied
+
+| Feature | Where used |
+|---|---|
+| Structured concurrency (`StructuredTaskScope.open()`, JEP 505) | `AggregateController` — parallel data + total fetch |
+| Stream gatherers (`Gatherers.mapConcurrent`) | `AggregatesCacheWarmup` — concurrent warmup |
+| Scoped values (`ScopedValue`) | `RequestCorrelationFilter` — per-request correlation ID |
+| Unnamed variables (`_`) | `OrderService`, `FlywayConfig` — catch clauses |
 
 ---
 
