@@ -12,6 +12,7 @@ ENV JAVA_HOME=/opt/jdk
 ENV PATH=$JAVA_HOME/bin:$PATH
 
 FROM jdk29 AS builder
+ENV GRADLE_OPTS="-Djdk.reflect.allowNonSerializableConstruction=true"
 WORKDIR /workspace
 COPY gradlew gradlew.bat* ./
 COPY gradle/ gradle/
