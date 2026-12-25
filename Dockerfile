@@ -16,7 +16,7 @@ WORKDIR /workspace
 COPY gradlew gradlew.bat* ./
 COPY gradle/ gradle/
 RUN chmod +x gradlew
-COPY build.gradle.kts settings.gradle.kts ./
+COPY build.gradle.kts settings.gradle.kts gradle.properties* ./
 RUN ./gradlew dependencies --no-daemon -q 2>&1 | tail -5 || true
 COPY src/ src/
 RUN ./gradlew bootJar --no-daemon -q
