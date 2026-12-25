@@ -190,7 +190,7 @@ if (backendRuntime !== "gke") {
         image: backendImage !== "" ? backendImage : "us-docker.pkg.dev/cloudrun/container/hello",
         ports: [{ containerPort: 8080 }],
         resources: {
-          limits: { cpu: "1", memory: "512Mi" },
+          limits: { cpu: "1", memory: "1Gi" },
           cpuIdle: true,
           startupCpuBoost: true,
         },
