@@ -1,4 +1,6 @@
-# Dashboard Backend — Spring Boot + GCP Cloud Run
+# Dashboard Backend — Spring Boot + GCP Cloud Run (JDK 21)
+
+> **Branch:** `jdk-21` — Java 21 baseline. For the JDK 29 Early Access build with structured concurrency, stream gatherers, scoped values, and unnamed variables, see the [`main`](https://github.com/bganguly/springboot-dashboard-backend/tree/main) branch.
 
 Production-grade **Java 21 / Spring Boot 4** REST API delivering sub-second responses across
 4 million orders: full-text search, pre-aggregated analytics tables, serverless autoscaling,
