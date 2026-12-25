@@ -44,11 +44,11 @@ public class AggregateController {
             if (cached.isPresent()) return ResponseEntity.ok(cached.get());
         }
 
-        // StructuredTaskScope (JDK 29 preview): fork both queries concurrently on
-        // virtual threads; ShutdownOnFailure cancels the sibling if either throws.
+        // StructuredTaskScope (JDK 25+ preview, JEP 505): fork both queries on virtual threads.
+        // open() returns a scope that waits for all subtasks; check states after join().
         Object data;
         Long totalOrders;
-        try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {
+        try (var scope = StructuredTaskScope.open()) {
             var dataTask = includeData
                     ? scope.fork(() -> (Object) aggregateService.getDailyAggregates(
                             from, to, q, status, regionCode, minTotal, maxTotal, topCategories))
@@ -58,7 +58,16 @@ public class AggregateController {
                             from, to, q, status, regionCode, minTotal, maxTotal))
                     : null;
 
-            scope.join().throwIfFailed();
+            scope.join();
+
+            if (dataTask != null && dataTask.state() == StructuredTaskScope.Subtask.State.FAILED) {
+                Throwable ex = dataTask.exception();
+                throw ex instanceof RuntimeException re ? re : new RuntimeException(ex);
+            }
+            if (totalTask != null && totalTask.state() == StructuredTaskScope.Subtask.State.FAILED) {
+                Throwable ex = totalTask.exception();
+                throw ex instanceof RuntimeException re ? re : new RuntimeException(ex);
+            }
 
             data = dataTask != null ? dataTask.get() : null;
             totalOrders = totalTask != null ? totalTask.get() : null;
